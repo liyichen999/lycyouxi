@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>lycyouxi - 暗黑对决</title>
+    <style>
+        :root {
+            --bg: #0d0d12;
+            --surface: rgba(24, 24, 31, 0.92);
+            --surface2: rgba(30, 30, 40, 0.9);
+            --border: #2a2a3a;
+            --gold: #d4a853;
+            --gold-light: #f0d078;
+            --red: #e04848;
+            --red-light: #ff6b6b;
+            --green: #5cb870;
+            --blue: #5b8def;
+            --text: #d0d0d8;
+            --text-dim: #8888a0;
+            --text-bright: #f4f4f8;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+            --transition: 0.25s ease;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: linear-gradient(135deg, rgba(13,13,18,0.88) 0%, rgba(18,18,25,0.88) 100%),
+                url('赌徒.png') center / cover no-repeat fixed;
+            color: var(--text);
+            font-family: 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+            padding: 20px; min-height: 100vh;
+            display: flex; justify-content: center; align-items: flex-start;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .container {
+            max-width: 900px; width: 100%;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 24px 20px; box-shadow: var(--shadow);
+            backdrop-filter: blur(6px);
+        }
+        h2 { color: var(--text-bright); margin-bottom: 16px; border-bottom: 2px solid #2a2a3a; padding-bottom: 8px; }
+        h3 { color: var(--text-bright); margin-bottom: 8px; }
+        .screen { display: none; animation: fadeSlide 0.3s ease; }
+        .screen.active { display: block; }
+        @keyframes fadeSlide { from { opacity:0; transform: translateY(10px); } }
+        .menu-item, .skill-button {
+            display: block; width: 100%; min-height: 44px;
+            background: var(--surface2); color: var(--text-bright);
+            border: 1px solid var(--border); padding: 13px 16px;
+            margin: 8px 0; cursor: pointer; text-align: center;
+            font-family: inherit; font-size: 15px; font-weight: 500;
+            border-radius: var(--radius-sm); transition: var(--transition);
+            user-select: none; touch-action: manipulation;
+        }
+        .menu-item:active, .skill-button:active { background: #252535; border-color: var(--gold); transform: scale(0.97); }
+        .skill-button:disabled { opacity: 0.4; pointer-events: none; }
+        .log {
+            background: rgba(11,11,20,0.95); border: 1px solid var(--border);
+            border-radius: var(--radius-sm); padding: 14px; margin: 16px 0;
+            height: 200px; overflow-y: auto; font-size: 13px; color: #b0b0c0; line-height: 1.6;
+        }
+        .log-entry { padding: 4px 8px; border-left: 2px solid #2a2a3a; margin: 4px 0; }
+        .log-entry.damage { border-left-color: #f55; color: #faa; }
+        .log-entry.heal { border-left-color: #5f5; color: #afa; }
+        .log-entry.info { border-left-color: #ff0; color: #ffa; }
+        .player-info { display: flex; justify-content: space-between; margin: 16px 0; background: var(--surface2);
+            border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; gap: 12px; flex-wrap: wrap; }
+        .player-box { flex:1; min-width:130px; padding:12px; text-align:center; background:#14141d; border-radius:8px; border:1px solid transparent; }
+        .player-box:first-child { border-color: rgba(90,140,220,0.3); }
+        .player-box:last-child { border-color: rgba(220,100,100,0.3); }
+        .hp-display { font-size:20px; font-weight:700; margin:8px 0; }
+        .player-box:first-child .hp-display { color: var(--blue); }
+        .player-box:last-child .hp-display { color: var(--red-light); }
+        .hp-bar-container { width:100%; height:18px; background:#1a1a24; border-radius:9px; overflow:hidden; margin:8px 0; }
+        .hp-bar { height:100%; border-radius:8px; width:100%; transition: width 0.5s; }
+        .player-box:first-child .hp-bar { background: linear-gradient(180deg, #6a9ff5, #2a50a0); }
+        .player-box:last-child .hp-bar { background: linear-gradient(180deg, #ff6b6b, #a02020); }
+        .cd-info { font-size:11px; color:#888; display:flex; justify-content:center; gap:4px; flex-wrap:wrap; }
+        .cd-info span { background:#1a1a24; padding:2px 6px; border-radius:4px; }
+        .vs-text { display:flex; align-items:center; justify-content:center; font-size:24px; color:#d4a853; font-weight:900; }
+        .turn-indicator { text-align:center; padding:10px; background:rgba(212,168,83,0.1); border:1px solid rgba(212,168,83,0.3); border-radius:20px; margin:12px 0; color:#f0d078; }
+        .action-section { margin:16px 0; padding:16px; background:var(--surface2); border-radius:var(--radius); border:1px solid var(--border); }
+        .skill-grid { display:grid; grid-template-columns: repeat(2,1fr); gap:8px; }
+        .input-group { margin:12px 0; }
+        .input-group label { display:block; color:#888; font-size:13px; margin-bottom:4px; }
+        .input-group input { width:100%; padding:10px; background:#12121b; border:1px solid #2a2a3a; color:#f4f4f8; border-radius:6px; font-size:15px; }
+        .win-count { text-align:center; color:#d4a853; margin:10px 0; font-size:14px; }
+        @media (max-width:500px) {
+            body { padding:8px; }
+            .container { padding:14px 8px; }
+            .skill-grid { grid-template-columns:1fr; }
+            .player-info { flex-direction:column; }
+            .vs-text { font-size:20px; }
+        }
+        body {background:radial-gradient(ellipse at 15% 0%,#292045 0%,transparent 50%),radial-gradient(ellipse at 90% 90%,#172d42 0%,transparent 50%),#090b14;}
+        .container {border:1px solid rgba(191,158,255,.22);background:rgba(15,18,32,.92);border-radius:22px;box-shadow:0 24px 80px #0008;}
+        h2 {font-size:clamp(22px,4vw,30px);letter-spacing:1px;border-bottom:1px solid #55466d;padding-bottom:15px;}
+        .menu-item,.skill-button {background:linear-gradient(140deg,#27253e,#191d32);border:1px solid #494260;border-radius:12px;box-shadow:inset 0 1px #ffffff0a;}
+        .menu-item:hover,.skill-button:hover:not(.on-cooldown){border-color:#d4a853;background:linear-gradient(140deg,#3b3154,#24253c);transform:translateY(-1px);}
+        .skill-button.on-cooldown {opacity:.48;cursor:not-allowed;border-style:dashed;}
+        .player-box {background:linear-gradient(160deg,#1d2339,#111521);border-radius:15px;}
+        .hp-bar-container{height:14px;background:#090e19;}
+        .action-section{background:linear-gradient(150deg,#1b2033,#121626);border-radius:17px;}
+        .log {background:#090d18;border-radius:13px;}
+        .turn-indicator{font-weight:700;letter-spacing:.5px;}
+        .skill-grid .skill-button{margin:2px 0;min-height:54px;}
+        @media(max-width:500px){.container{padding:18px 12px}.player-info{gap:8px}.skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.skill-grid .skill-button{font-size:13px;padding:10px 5px}}
+
+/* 2026 · 霓虹竞技场视觉升级 */
+:root{--bg:#080c18;--surface:#121b2e;--surface2:#18233a;--border:#344463;--gold:#f8c879;--gold-light:#ffe2a4;--text:#cbd7ed;--text-bright:#f5f8ff;--text-dim:#9aaac8;--radius:20px}
+body{background:radial-gradient(ellipse 60% 45% at 10% 8%,#392256 0%,transparent 85%),radial-gradient(ellipse 65% 65% at 90% 92%,#0e3d53 0%,transparent 80%),#080c18;background-attachment:fixed;padding:clamp(10px,3vw,32px);align-items:center}
+.container{max-width:1020px;padding:clamp(20px,4vw,44px);border-radius:28px;background:linear-gradient(155deg,rgba(20,27,48,.96),rgba(12,17,33,.97));border:1px solid #6675a04a;box-shadow:0 28px 100px #0009,0 0 0 1px #ffffff08 inset;position:relative;overflow:hidden}
+.container:before{content:'';position:absolute;top:0;left:7%;right:7%;height:2px;background:linear-gradient(90deg,transparent,#f3ba77,#8b9bff,transparent);opacity:.8}
+h2{font-size:clamp(25px,4.5vw,38px);font-weight:850;letter-spacing:1.5px;padding-bottom:20px;margin-bottom:25px;border-bottom:1px solid #67769948;background:linear-gradient(100deg,#fff,#ffe2a5 60%,#a6c4ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+h3{font-size:17px;font-weight:750;color:#f5f6ff}
+.menu-item,.skill-button{position:relative;display:flex;align-items:center;justify-content:center;min-height:60px;margin:11px 0;padding:14px 16px;border-radius:15px;background:linear-gradient(145deg,#253451,#19243b);border:1px solid #53658977;color:#eef4ff;font-size:16px;font-weight:700;box-shadow:0 8px 18px #0003,inset 0 1px #ffffff14;transition:transform .18s,border-color .18s,box-shadow .18s,background .18s}
+.menu-item:hover,.skill-button:hover:not(.on-cooldown){transform:translateY(-3px);border-color:#f6c87c;background:linear-gradient(145deg,#35466b,#233351);box-shadow:0 12px 26px #0006,0 0 20px #f6c87c1b}
+.menu-item:active,.skill-button:active{transform:scale(.98)}
+#screen-main .menu-item{font-size:20px;min-height:82px}
+#screen-main .menu-item:first-of-type,#screen-main-menu .menu-item:first-of-type{background:linear-gradient(110deg,#69458e,#354d88);border-color:#a78ce7}
+#screen-main .menu-item:nth-of-type(2){background:linear-gradient(110deg,#1a6577,#24466d);border-color:#5dbbc9}
+.player-info{background:none;border:0;padding:0;gap:14px;align-items:stretch;flex-wrap:nowrap}
+.player-box{flex:1;min-width:0;padding:clamp(12px,2.6vw,24px);border-radius:21px;background:linear-gradient(150deg,#202d4a,#111b30);border:1px solid #4d679355!important;transition:box-shadow .3s,transform .3s,border-color .3s}
+.player-box.active-player{border-color:#eec47d!important;box-shadow:0 0 0 1px #f5c98055,0 0 34px #f5c98018;transform:translateY(-2px)}
+.player-box:last-child{background:linear-gradient(150deg,#3b223d,#1c1a32)}
+.player-box h3{font-size:clamp(13px,2vw,20px);overflow-wrap:anywhere}
+.hp-display{font-size:clamp(19px,3vw,28px);font-weight:850;margin:13px 0}
+.hp-bar-container{height:13px;border-radius:99px;border:1px solid #ffffff15;background:#070d1b}
+.hp-bar{border-radius:99px;transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.vs-text{font-size:clamp(17px,3vw,28px);text-shadow:0 0 22px #f8c87970;min-width:55px}
+.cd-info{margin-top:13px;gap:5px}.cd-info span{padding:5px 7px;background:#060d1b88;color:#b4c5e2;border:1px solid #ffffff0e;border-radius:7px}
+.turn-indicator{padding:16px;border-radius:14px;background:linear-gradient(100deg,#49365855,#254b6655);border:1px solid #c6a0e04a;color:#ffe2a4;font-size:17px;letter-spacing:1px}
+.action-section{padding:clamp(15px,3vw,25px);background:linear-gradient(140deg,#1b2844,#111d33);border:1px solid #455d8370;border-radius:22px}
+.action-section h3{margin-bottom:14px}
+.skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.skill-grid .skill-button{min-height:65px;margin:0;font-size:15px}
+.skill-button.on-cooldown{background:#141b2c;border-style:solid;opacity:.52;filter:saturate(.6)}
+.log{height:190px;border:1px solid #3e5273;background:#080f1e;border-radius:17px;padding:15px;font-size:14px}
+.log-entry{padding:7px 11px;border-left-width:3px;background:#ffffff06;border-radius:3px 8px 8px 3px}
+.log-entry.info{border-left-color:#edc47a;color:#ffe1a7}.log-entry.damage{border-left-color:#ff738c;color:#ffc0c8}.log-entry.heal{border-left-color:#58d7ad;color:#a7f7d9}
+.input-group input,#screen-multi-login input{display:block;width:100%;min-height:48px;padding:12px;background:#0a1426;border:1px solid #526381;border-radius:11px;color:#fff;margin:7px 0 12px;font:inherit}
+.input-group input:focus,#screen-multi-login input:focus{outline:2px solid #bd9bff;outline-offset:1px}
+.win-count{font-size:17px;color:#ffe1a0;margin-bottom:20px}
+.battle-result{font-size:24px;font-weight:900;text-align:center;color:#ffe4a5;padding:16px;background:#f8c87912;border:1px solid #f8c87944;border-radius:13px;margin-top:12px}
+#screen-battle>.menu-item{display:inline-flex;width:calc(50% - 7px);margin-right:8px;min-height:53px}
+#screen-battle>.menu-item:last-child{margin-right:0}
+@media(max-width:540px){body{padding:7px}.container{padding:19px 12px;border-radius:20px}.player-info{flex-direction:row;gap:7px}.player-box{padding:12px 7px}.vs-text{min-width:30px;font-size:15px}.cd-info span{font-size:10px;padding:4px}.skill-grid{gap:8px}.skill-grid .skill-button{font-size:13px;padding:10px 6px;min-height:65px}.menu-item{font-size:15px}#screen-battle>.menu-item{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+    </style>
+<link rel="stylesheet" href="/Static/css/Global.css"/><link rel="stylesheet" href="/Web/css/Global.css"/><link rel="stylesheet" href="/Web/css/XYChatGPT.css"/></head>
+<body>
+<div class="container">
+    <div id="screen-main" class="screen active">
+        <h2>⚔️ 欢迎进入游戏</h2>
+        <div class="menu-item" onclick="showScreen('screen-single-login')">🎮 单人模式</div>
+        <div class="menu-item" onclick="showScreen('screen-multi-login')">👥 双人模式</div>
+    </div>
+    <div id="screen-single-login" class="screen">
+        <h2>🎮 单人登录</h2>
+        <div class="input-group"><label>用户名(输入 shabi 游客)</label><input type="text" id="single-username" placeholder="用户名"></div>
+        <div class="input-group"><label>密码</label><input type="password" id="single-password" placeholder="密码"></div>
+        <div class="menu-item" onclick="loginSingle()">登录</div>
+        <div class="menu-item" onclick="showScreen('screen-register')">注册</div>
+        <div class="menu-item" onclick="showScreen('screen-main')">返回</div>
+    </div>
+    <div id="screen-multi-login" class="screen">
+        <h2>👥 双人登录</h2>
+        <div style="margin-bottom:10px"><h3>🔵 玩家1</h3><input type="text" id="p1name" placeholder="用户名"><input type="password" id="p1pass" placeholder="密码" class="input-group"></div>
+        <div style="margin-bottom:10px"><h3>🔴 玩家2</h3><input type="text" id="p2name" placeholder="用户名"><input type="password" id="p2pass" placeholder="密码" class="input-group"></div>
+        <div class="menu-item" onclick="loginMulti()">登录并开始</div>
+        <div class="menu-item" onclick="showScreen('screen-register')">注册</div>
+        <div class="menu-item" onclick="showScreen('screen-main')">返回</div>
+    </div>
+    <div id="screen-register" class="screen">
+        <h2>📝 注册</h2>
+        <div class="input-group"><label>用户名</label><input type="text" id="reg-user"><div class="error-tip" id="reg-err"></div></div>
+        <div class="input-group"><label>密码</label><input type="password" id="reg-pass"><div class="error-tip" id="reg-err-pass"></div></div>
+        <div class="input-group"><label>确认密码</label><input type="password" id="reg-repass"><div class="error-tip" id="reg-err-repass"></div></div>
+        <div class="menu-item" onclick="register()">注册</div>
+        <div class="menu-item" onclick="showScreen('screen-main')">返回</div>
+    </div>
+    <div id="screen-main-menu" class="screen">
+        <h2>⚔️ 主菜单</h2>
+        <div class="win-count" id="win-display">🏆 0胜 | 🎲 试用5次</div>
+        <div class="menu-item" onclick="startPvP()">⚡ 双人对战</div>
+        <div class="menu-item" onclick="showClassInfo()">📖 职业介绍</div>
+        <div class="menu-item" onclick="getTip()">💡 随机提示</div>
+        <div class="menu-item" onclick="startAI()" style="border-color:#5a5;">🤖 人机对战</div>
+        <div class="menu-item" onclick="showScreen('screen-unlock')">💰 赌徒获取</div>
+    </div>
+    <div id="screen-unlock" class="screen">
+        <h2>💰 解锁赌徒职业</h2>
+        <p style="color:#ccc; margin:12px 0;">支付5元后输入解锁码，即可永久使用赌徒职业</p>
+        <img src="微信收款.jpg" alt="微信收款码" style="width:200px; margin:10px auto; display:block; border-radius:8px;">
+        <div class="input-group"><label>请输入解锁码</label><input type="text" id="unlock-code" placeholder="解锁码"></div>
+        <div class="menu-item" onclick="unlockGambler()">🔓 解锁</div>
+        <div class="menu-item" onclick="showScreen('screen-main-menu')">返回</div>
+    </div>
+    <div id="screen-class" class="screen">
+        <h2 id="class-title">选择职业</h2>
+        <div class="turn-indicator" id="class-prompt"></div>
+        <div class="skill-grid">
+            <div class="skill-button" onclick="pickClass(1)">🧛 吸血鬼</div>
+            <div class="skill-button" onclick="pickClass(2)">👹 恶魔</div>
+            <div class="skill-button" onclick="pickClass(3)">🧙 法师</div>
+            <div class="skill-button" onclick="pickClass(4)">💉 医生</div>
+            <div class="skill-button" onclick="pickClass(5)">🙏 教徒</div>
+            <div class="skill-button" onclick="pickClass(6)">⚔️ 战士</div>
+            <div class="skill-button" onclick="pickClass(7)">🎲 赌徒</div>
+            <div class="skill-button" onclick="pickClass(8)">🛡️ 盾兵</div>
+            <div class="skill-button" onclick="pickClass(9)">🤡 小丑</div>
+            <div class="skill-button" onclick="pickClass(10)">🃏 骗子</div>
+        </div>
+        <div id="class-desc" style="margin-top:12px;padding:12px;background:#12121b;border-radius:8px;"></div>
+    </div>
+    <div id="screen-battle" class="screen">
+        <h2>⚔️ 战斗</h2>
+        <div class="player-info">
+            <div class="player-box"> <h3 id="p1name">玩家1</h3> <div class="hp-display">❤️ <span id="p1hp">20</span>/20</div> <div class="hp-bar-container"><div class="hp-bar" id="p1bar" style="width:100%"></div></div> <div>🏷️ <span id="p1class">-</span></div> <div class="cd-info"><span id="p1cd1">技1:0</span><span id="p1cd2">技2:0</span><span id="p1cd3">技3:0</span><span id="p1cd4">技4:0</span></div> </div>
+            <div class="vs-text">⚡VS⚡</div>
+            <div class="player-box"> <h3 id="p2name">玩家2</h3> <div class="hp-display">❤️ <span id="p2hp">20</span>/20</div> <div class="hp-bar-container"><div class="hp-bar" id="p2bar" style="width:100%"></div></div> <div>🏷️ <span id="p2class">-</span></div> <div class="cd-info"><span id="p2cd1">技1:0</span><span id="p2cd2">技2:0</span><span id="p2cd3">技3:0</span><span id="p2cd4">技4:0</span></div> </div>
+        </div>
+        <div class="turn-indicator" id="turn-ind">⏳ 回合</div>
+        <div class="action-section"><h3 id="action-title">选择行动</h3><div id="skill-btns" class="skill-grid"></div></div>
+        <div class="log" id="log"><div class="log-entry">📋 战斗开始</div></div>
+        <div class="menu-item" onclick="endBattle()">🏁 结束</div>
+        <div class="menu-item" onclick="restartBattle()">🔄 重开</div>
+    </div>
+    <div id="screen-info" class="screen">
+        <h2>📖 职业介绍</h2>
+        <div class="skill-grid" id="info-grid"></div>
+        <div id="info-detail" style="margin-top:12px;padding:12px;background:#12121b;border-radius:8px;"></div>
+        <div class="menu-item" onclick="showScreen('screen-main-menu')">返回</div>
+    </div>
+</div>
+<script>
+    // ========== 数据兼容层 ==========
+    let users = JSON.parse(localStorage.getItem('gameUsers')) || {
+        "李逸辰": { password: 654321, winCount: 0, hasGambler: true, gamblerTrialCount: -1 },
+        "范云程": { password: 789187, winCount: 0, hasGambler: false, gamblerTrialCount: 5 },
+        "1+1": { password: 111111, winCount: 0, hasGambler: false, gamblerTrialCount: 5 },
+        "威风的龙": { password: 715823, winCount: 0, hasGambler: false, gamblerTrialCount: 5 },
+        "xnmfx": { password: 114514, winCount: 0, hasGambler: false, gamblerTrialCount: 5 }
+    };
+    function getPass(user) { return user.password || user.pw; }
+    function getWin(user) { return user.winCount || user.win || 0; }
+    function isGambler(user) { return user.hasGambler !== undefined ? user.hasGambler : user.gambler; }
+    function getTrial(user) { return user.gamblerTrialCount !== undefined ? user.gamblerTrialCount : user.trial; }
+    function saveUsers() { localStorage.setItem('gameUsers', JSON.stringify(users)); }
+
+    const jobs = ["","吸血鬼","恶魔","法师","医生","教徒","战士","赌徒","盾兵","小丑","骗子"];
+    let isSingle=false, user1="", user2="", aiMode=false;
+    let p1hp=20, p2hp=20, p1rage=false, p2rage=false;
+    let cd1=[0,0,0,0], cd2=[0,0,0,0];
+    let battleToken=0, battleOver=false, actionLocked=false;
+    let turn=1, choosing=1, job1=0, job2=0;
+    let aBlock=0, bBlock=0;
+    // 小丑变身相关
+    let p1Morph=false, p2Morph=false; // 是否已变回小丑本体
+    let p1MimicJob=0, p2MimicJob=0; // 小丑模仿的职业
+    // 眩晕状态（捏鼻子）
+    let p1Stun=0, p2Stun=0; // 剩余不能行动回合数
+    // 骗子技能状态
+    let p1FakeBlock=0, p2FakeBlock=0; // 假话当假：对方下回合无效
+    let p1Predict=0, p2Predict=0; // 假话成真：预测的技能号，若对方使用则反伤
+
+    let p1Encore=0,p2Encore=0; // 小丑本体下一次攻击增伤
+    let p1Trick=0,p2Trick=0; // 骗子下次攻击额外伤害
+    let p1RevealUsed=false,p2RevealUsed=false;
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+        document.getElementById(id)?.classList.add('active');
+        if(id==='screen-main-menu' && user1) updateWin();
+        if(id==='screen-info') buildInfo();
+    }
+    function say(t, type='') {
+        const log=document.getElementById('log'); if(!log) return;
+        const d=document.createElement('div'); d.className='log-entry'+(type?' '+type:''); d.textContent=t;
+        log.appendChild(d); log.scrollTop=log.scrollHeight;
+    }
+    function updateWin() {
+        const el=document.getElementById('win-display');
+        if(user1 && users[user1]) {
+            const u=users[user1]; const win=getWin(u); const gam=isGambler(u); const tri=getTrial(u);
+            el.textContent=gam?`🏆 ${win}胜 | 🎲 永久`:`🏆 ${win}胜 | 🎲 试用${tri}次`;
+        }
+    }
+    function checkGambler(u) {
+        if(u==="shabi") return false;
+        const user=users[u]; if(isGambler(user)) return true;
+        const trial=getTrial(user); if(trial<=0) { alert('试用次数已用完'); return false; }
+        if(user.gamblerTrialCount!==undefined) user.gamblerTrialCount--; else user.trial--;
+        saveUsers(); alert(`使用赌徒，剩余试用${trial-1}次`); updateWin(); return true;
+    }
+    function damageTo(target, raw) {
+        if(target===1) {
+            let d=raw;
+            if(job1===8 && !p1Morph) { if(aBlock>0) { aBlock--; d=0; say("🛡️ 格挡！",'info'); } else { d=Math.max(d-1,1); if(raw>1) say("🛡️ 减伤1点",'info'); } }
+            p1hp=Math.max(p1hp-d,0);
+        } else {
+            let d=raw;
+            if(job2===8 && !p2Morph) { if(bBlock>0) { bBlock--; d=0; say("🛡️ 格挡！",'info'); } else { d=Math.max(d-1,1); if(raw>1) say("🛡️ 减伤1点",'info'); } }
+            p2hp=Math.max(p2hp-d,0);
+        }
+    }
+    function register() {
+        const n=document.getElementById('reg-user').value.trim(), p=document.getElementById('reg-pass').value.trim(), r=document.getElementById('reg-repass').value.trim();
+        if(!n) return document.getElementById('reg-err').textContent='用户名不能为空';
+        if(users[n]) return document.getElementById('reg-err').textContent='已存在';
+        if(!p || isNaN(parseInt(p))) return document.getElementById('reg-err-pass').textContent='密码需数字';
+        if(p!==r) return document.getElementById('reg-err-repass').textContent='密码不一致';
+        users[n]={password:parseInt(p),winCount:0,hasGambler:false,gamblerTrialCount:5}; saveUsers();
+        alert('注册成功'); showScreen('screen-main');
+    }
+    function loginSingle() {
+        const u=document.getElementById('single-username').value.trim(), p=document.getElementById('single-password').value.trim();
+        if(u==="shabi") { user1="shabi"; isSingle=true; showScreen('screen-main-menu'); return; }
+        if(!users[u]) return alert('用户不存在');
+        if(getPass(users[u])!==parseInt(p)) return alert('密码错误');
+        user1=u; isSingle=true; showScreen('screen-main-menu'); updateWin();
+    }
+    function loginMulti() {
+        const p1=document.getElementById('p1name').value.trim(), p1p=document.getElementById('p1pass').value.trim();
+        const p2=document.getElementById('p2name').value.trim(), p2p=document.getElementById('p2pass').value.trim();
+        const check=(u,p)=> u==="shabi" || (users[u] && getPass(users[u])===parseInt(p));
+        if(!check(p1,p1p)) return alert('玩家1验证失败');
+        if(!check(p2,p2p)) return alert('玩家2验证失败');
+        user1=p1==="shabi"?p1:p1; user2=p2==="shabi"?p2:p2; isSingle=false;
+        showScreen('screen-main-menu'); updateWin();
+    }
+    function unlockGambler() {
+        if(!user1||user1==="shabi") return alert('请先登录');
+        const code=document.getElementById('unlock-code').value.trim();
+        if(code==="112233445566") {
+            const u=users[user1]; u.hasGambler=true; u.gamblerTrialCount=-1;
+            if(u.gambler!==undefined) delete u.gambler; if(u.trial!==undefined) delete u.trial;
+            saveUsers(); alert('✅ 赌徒已永久解锁！'); updateWin(); showScreen('screen-main-menu');
+        } else alert('❌ 解锁码错误');
+    }
+    function pickClass(id) {
+        if(id===7) { if(!checkGambler(choosing===1?user1:user2)) return; }
+        if(choosing===1) {
+            if(id===9) {
+                // 小丑选择模仿的职业
+                const mimic = prompt("请选择模仿职业（1吸血鬼 2恶魔 3法师 4医生 5教徒 6战士 8盾兵）", "1");
+                if(!mimic || isNaN(mimic) || mimic<1 || mimic>8 || Number(mimic)===7) return alert('无效选择');
+                p1MimicJob = parseInt(mimic);
+            }
+            job1=id;
+            if(aiMode) { 
+                job2=[1,2,3,4,5,6,8,9,10][Math.floor(Math.random()*9)];
+                if(job2===9) p2MimicJob = [1,2,3,4,5,6,8][Math.floor(Math.random()*7)];
+                startBattle(); 
+            } else {
+                document.getElementById('class-title').textContent="玩家2选择职业";
+                document.getElementById('class-prompt').textContent="🔴 玩家2请选择";
+                choosing=2;
+            }
+        } else {
+            if(id===9) {
+                const mimic = prompt("请选择模仿职业（1吸血鬼 2恶魔 3法师 4医生 5教徒 6战士 8盾兵）", "1");
+                if(!mimic || isNaN(mimic) || mimic<1 || mimic>8 || Number(mimic)===7) return alert('无效选择');
+                p2MimicJob = parseInt(mimic);
+            }
+            job2=id; startBattle(); 
+        }
+
+    }
+    function startPvP() { if(isSingle) return alert('请用人机'); resetBattle(); turn=1; choosing=1; aiMode=false; showScreen('screen-class'); document.getElementById('class-title').textContent="玩家1选择职业"; }
+    function startAI() { resetBattle(); turn=1; choosing=1; aiMode=true; showScreen('screen-class'); document.getElementById('class-title').textContent="人机对战"; }
+    function startBattle() {
+        showScreen('screen-battle');
+        document.getElementById('p1name').textContent=user1||"玩家1";
+        document.getElementById('p2name').textContent=aiMode?"🤖 AI":(user2||"玩家2");
+        battleOver=false; actionLocked=false; battleToken++;
+        updateJobDisplay(); updateUI(); updateCDs(); startTurn();
+    }
+    function getActiveJob(player) {
+        if(player===1) {
+            if(job1===9 && !p1Morph) return p1MimicJob;
+            if(job1===9 && p1Morph) return 9;
+            return job1;
+        } else {
+            if(job2===9 && !p2Morph) return p2MimicJob;
+            if(job2===9 && p2Morph) return 9;
+            return job2;
+        }
+    }
+    function updateJobDisplay() {
+        const j1 = getActiveJob(1);
+        const j2 = getActiveJob(2);
+        document.getElementById('p1class').textContent = jobs[j1] + (job1===9&&!p1Morph?'(模仿)':'');
+        document.getElementById('p2class').textContent = jobs[j2] + (job2===9&&!p2Morph?'(模仿)':'');
+    }
+    function startTurn() {
+        // 检查眩晕
+        if(battleOver) return;
+        if(turn===1 && p1Stun>0) { p1Stun--; say("🤡 玩家1被捏鼻子，无法行动！",'info'); nextTurn(); return; }
+        if(turn===2 && p2Stun>0) { p2Stun--; say("🤡 玩家2被捏鼻子，无法行动！",'info'); nextTurn(); return; }
+        // 假话当假：对方下回合无效
+        if(turn===1 && p1FakeBlock>0) { p1FakeBlock--; say("🃏 玩家1假话当假：本回合行动无效",'info'); nextTurn(); return; }
+        if(turn===2 && p2FakeBlock>0) { p2FakeBlock--; say("🃏 玩家2假话当假：本回合行动无效",'info'); nextTurn(); return; }
+
+        if(turn===1) {
+            document.getElementById('turn-ind').textContent="⏳ 玩家1回合";
+            document.getElementById('action-title').textContent="🎯 玩家1行动";
+            showActions(getActiveJob(1));
+        } else {
+            document.getElementById('turn-ind').textContent="⏳ "+(aiMode?"AI":"玩家2")+"回合";
+            if(aiMode) { document.getElementById('action-title').textContent="🤖 AI思考"; { const token=battleToken; setTimeout(()=>{if(token===battleToken&&!battleOver&&turn===2) aiAct();},600); } }
+            else { document.getElementById('action-title').textContent="🎯 玩家2行动"; showActions(getActiveJob(2)); }
+        }
+    }
+    function nextTurn() {
+        turn = turn===1?2:1;
+        updateCDs(); updateUI();
+        { const token=battleToken; setTimeout(()=>{if(token===battleToken&&!battleOver) startTurn();},650); }
+    }
+    function showActions(job) {
+        const map = {
+            1:[["⚔️普攻",1],["💚治疗",2],["🩸吸血",3],["🗡️斩杀",4],["📖介绍",5]],
+            2:[["⚔️普攻",1],["💚治疗",2],["😈诅咒",3],["🔥献祭",4],["👾使魔",5],["📖介绍",6]],
+            3:[["⚔️普攻",1],["💚治疗",2],["💊大治疗",3],["🔥火焰",4],["✨圣光",5],["⚡雷暴",6],["📖介绍",7]],
+            4:[["⚔️普攻",1],["💚治疗",2],["💊大治疗",3],["☠️毒药",4],["💪强化",5],["📖介绍",6]],
+            5:[["⚔️普攻",1],["💚治疗",2],["💩大便",3],["🎲骰子",4],["🙌神怜",5],["📖介绍",6]],
+            6:[["⚔️普攻",1],["💚治疗",2],["💪强化",3],["📖介绍",4]],
+            7:[["⚔️普攻",1],["💚治疗",2],["🎲骰子",3],["⚖️比大小",4],["🃏扑克",5],["🍀命运",6],["📖介绍",7]],
+            8:[["⚔️普攻",1],["💚治疗",2],["🛡️格挡",3],["🛡️进阶格挡",4],["⚡圣盾冲撞",5],["📖介绍",6]],
+            9:[["⚔️诡笑突袭",1],["💚欢笑疗愈",2],["🎪恶作剧",3],["📖介绍",4]], // 小丑本体
+            10:[["🗡️藏刀",1],["💚偷天换日",2],["🗣️谎言陷阱",3],["🔮命运骗局",4],["📖介绍",5]]
+        };
+        const c = document.getElementById('skill-btns'); c.innerHTML='';
+        const options=[...(map[job]||[])];
+        if((turn===1?job1:job2)===9 && !(turn===1?p1Morph:p2Morph)) options.splice(options.length-1,0,["🎭 主动揭面 · 回复8血并变身",99]);
+        (options).forEach(([t,a])=>{
+            const b=document.createElement('div'); b.className='skill-button'; b.textContent=t;
+            const idx=a===99?-1:skillIndex(job,a); const cd=turn===1?cd1:cd2;
+            if(idx>=0 && cd[idx]>0) { b.textContent=`${t} · 冷却 ${cd[idx]}`; b.classList.add("on-cooldown"); b.setAttribute("aria-disabled","true"); }
+            b.onclick=()=>{if(idx>=0&&cd[idx]>0){say(`⏳ ${t} 还需 ${cd[idx]} 回合`,"info");return;} playerAct(job,a);};
+            c.appendChild(b);
+        });
+    }
+    function actName(j,a) {
+        const n={
+            1:{1:"普攻",2:"治疗",3:"吸血",4:"血魔斩杀",5:"介绍"},
+            2:{1:"普攻",2:"治疗",3:"诅咒",4:"献祭",5:"使魔",6:"介绍"},
+            3:{1:"普攻",2:"治疗",3:"大治疗",4:"火焰",5:"圣光",6:"雷暴",7:"介绍"},
+            4:{1:"普攻",2:"治疗",3:"大治疗",4:"毒药",5:"强化",6:"介绍"},
+            5:{1:"普攻",2:"治疗",3:"大便",4:"神秘骰子",5:"神怜",6:"介绍"},
+            6:{1:"普攻",2:"治疗",3:"强化",4:"介绍"},
+            7:{1:"普攻",2:"治疗",3:"骰子",4:"比大小",5:"扑克",6:"命运",7:"介绍"},
+            8:{1:"普攻",2:"治疗",3:"普通格挡",4:"进阶格挡",5:"圣盾冲撞",6:"介绍"},
+            9:{1:"普攻",2:"治疗",3:"捏鼻子",4:"介绍"},
+            10:{1:"普攻",2:"治疗",3:"假话当假",4:"假话成真",5:"介绍"}
+        };
+        return (n[j]&&n[j][a])?n[j][a]:"???";
+    }
+    function skillIndex(job,act) {
+        if(act<=2) return -1;
+        const maps={1:{3:0,4:2},2:{3:0,4:2,5:3},3:{3:0,4:1,5:2,6:3},4:{3:0,4:2,5:3},5:{3:0,4:2,5:3},6:{3:3},7:{3:0,4:1,5:2,6:3},8:{3:0,4:1,5:2},9:{3:0},10:{3:0,4:1}};
+        return maps[job]?.[act] ?? -1;
+    }
+    function playerAct(job,act) {
+        if(battleOver||actionLocked||(act!==99&&job!==getActiveJob(turn))) return;
+        if(act===99 && !((turn===1?job1:job2)===9 && !(turn===1?p1Morph:p2Morph))) return;
+        const player=turn, cd=player===1?cd1:cd2, idx=skillIndex(job,act);
+        if(idx>=0&&cd[idx]>0) {say(`⏳ 技能冷却 ${cd[idx]} 回合`,'info');return;}
+        // 查看介绍不消耗回合。
+        if((job===1&&act===5)||(job===2&&act===6)||(job===3&&act===7)||(job===4&&act===6)||(job===5&&act===6)||(job===6&&act===4)||(job===7&&act===7)||(job===8&&act===6)||(job===9&&act===4)||(job===10&&act===5)) {showDetail(job);showScreen('screen-info');const back=document.querySelector('#screen-info>.menu-item');back.onclick=()=>showScreen('screen-battle');back.textContent='← 返回战斗';return;}
+        actionLocked=true;
+        const token=battleToken;
+        setTimeout(()=>{
+            if(token!==battleToken||battleOver) return;
+            // 预言有保底收益：猜中造成5伤害并阻止本次行动；猜错也会触发2伤害。
+            let countered=false;
+            const prediction=player===1?p2Predict:p1Predict;
+            if(prediction>0){
+                const hit=prediction===act;
+                damageTo(player,hit?5:2);
+                say(hit?'🃏 识破！命中预言，5伤害并打断行动':'🃏 预言落空，但暗牌仍造成2伤害',hit?'damage':'info');
+                if(player===1)p2Predict=0;else p1Predict=0;
+                countered=hit;
+            }
+            if((player===1?p1hp:p2hp)>0 && !countered) execute(job,act,player);
+            dec(cd);
+            if(job===6) {if(player===1&&p1hp<=0) damageTo(2,6);if(player===2&&p2hp<=0) damageTo(1,6);}
+            checkMorph();
+            if(checkEnd()) return;
+            turn=player===1?2:1;
+            updateCDs();updateUI();updateJobDisplay();actionLocked=false;
+            const nextToken=battleToken;
+            setTimeout(()=>{if(nextToken===battleToken&&!battleOver)startTurn();},650);
+        },220);
+    }
+    function dec(cd) { for(let i=0;i<cd.length;i++) if(cd[i]>0) cd[i]--; }
+
+    function checkMorph() {
+        let morphed = false;
+        if(job1===9 && !p1Morph && p1hp<=0) {
+            p1hp=14; p1Morph=true; p1Encore=1; p1rage=false; aBlock=0;
+            cd1=[0,0,0,0]; // 重置冷却
+            say("🤡 小丑撕下面具！变回本体",'info');
+            morphed=true;
+        }
+        if(job2===9 && !p2Morph && p2hp<=0) {
+            p2hp=14; p2Morph=true; p2Encore=1; p2rage=false; bBlock=0;
+            cd2=[0,0,0,0];
+            say("🤡 小丑撕下面具！变回本体",'info');
+            morphed=true;
+        }
+        if(morphed) { updateUI(); updateJobDisplay(); }
+        return morphed;
+    }
+
+    function execute(job,act,player) {
+        const name=actName(job,act);
+        say(`⚡ ${player===1?'玩家1':'玩家2'} 使用 ${name}`);
+        if(act===99) {
+            if(player===1){p1Morph=true;p1hp=Math.min(20,p1hp+8);p1Encore=1;cd1=[0,0,0,0];}
+            else {p2Morph=true;p2hp=Math.min(20,p2hp+8);p2Encore=1;cd2=[0,0,0,0];}
+            say('🎭 主动揭面！恢复8血，获得一次强化攻击，切换小丑真身','heal');
+            updateJobDisplay();updateUI();return;
+        }
+        switch(job) {
+            case 1:
+                if(act===1) { if(player===1?p1hp<=5:p2hp<=5) { player===1?(damageTo(2,5),p1hp=Math.min(p1hp+3,20)):(damageTo(1,5),p2hp=Math.min(p2hp+3,20)); say("🩸血魔5伤+3血"); } else { player===1?(damageTo(2,2),p1hp=Math.min(p1hp+1,20)):(damageTo(1,2),p2hp=Math.min(p2hp+1,20)); say("⚔️普攻2伤+1血"); } }
+                else if(act===2) { player===1?p1hp=Math.min(p1hp+2,20):p2hp=Math.min(p2hp+2,20); say("💚恢复2"); }
+                else if(act===3) { if(player===1?cd1[0]<=0:cd2[0]<=0) { const h=Math.floor((player===1?p2hp:p1hp)/3); player===1?(p1hp=Math.min(p1hp+h,20),damageTo(2,h),cd1[0]=4):(p2hp=Math.min(p2hp+h,20),damageTo(1,h),cd2[0]=4); say(`🩸吸血${h}`); } else say(`⏳冷却${player===1?cd1[0]:cd2[0]}`); }
+                else if(act===4) { if(player===1?cd1[2]<=0:cd2[2]<=0) { player===1?(damageTo(2,7),cd1[2]=8):(damageTo(1,7),cd2[2]=8); say("🗡️斩杀7"); } else say(`⏳冷却${player===1?cd1[2]:cd2[2]}`); }
+                break;
+            case 2:
+                if(act===1) { player===1?damageTo(2,2):damageTo(1,2); say("⚔️普攻2"); }
+                else if(act===2) { player===1?p1hp=Math.min(p1hp+2,20):p2hp=Math.min(p2hp+2,20); say("💚恢复2"); }
+                else if(act===3) { if(player===1?cd1[0]<=0:cd2[0]<=0) { const d=Math.floor((player===1?p1hp:p2hp)/3); player===1?(damageTo(2,d),cd1[0]=4):(damageTo(1,d),cd2[0]=4); say(`😈诅咒${d}`); } else say(`⏳冷却${player===1?cd1[0]:cd2[0]}`); }
+                else if(act===4) { if(player===1?cd1[2]<=0:cd2[2]<=0) { let k; if(aiMode&&player===2) k=3; else { k=parseInt(prompt("献祭1-3","1")); if(isNaN(k)||k<1)k=1; if(k>3)k=3; } player===1?(p1hp=Math.max(p1hp-k,0),damageTo(2,3*k),cd1[2]=6):(p2hp=Math.max(p2hp-k,0),damageTo(1,3*k),cd2[2]=6); say(`🔥献祭${k}伤${3*k}`); } else say(`⏳冷却`); }
+                else if(act===5) { if(player===1?cd1[3]<=0:cd2[3]<=0) { player===1?(damageTo(2,6),cd1[3]=6):(damageTo(1,6),cd2[3]=6); say("👾使魔6"); } else say(`⏳冷却`); }
+                break;
+            case 3:
+                if(act===1) { const d=(player===1?p1rage:p2rage)?3:1; player===1?damageTo(2,d):damageTo(1,d); say(`⚔️普攻${d}${(player===1?p1rage:p2rage)?'⚡狂暴':''}`); }
+                else if(act===2) { player===1?p1hp=Math.min(p1hp+2,20):p2hp=Math.min(p2hp+2,20); say("💚恢复2"); }
+                else if(act===3) { if(player===1?cd1[0]<=0:cd2[0]<=0) { player===1?(p1hp=Math.min(p1hp+4,20),cd1[0]=4):(p2hp=Math.min(p2hp+4,20),cd2[0]=4); say("💊大治疗+4"); } else say(`⏳冷却${player===1?cd1[0]:cd2[0]}`); }
+                else if(act===4) { if(player===1?cd1[1]<=0:cd2[1]<=0) { player===1?(damageTo(2,6),cd1[1]=4):(damageTo(1,6),cd2[1]=4); say("🔥火焰6"); } else say(`⏳冷却${player===1?cd1[1]:cd2[1]}`); }
+                else if(act===5) { if(player===1?cd1[2]<=0:cd2[2]<=0) { const r=Math.floor(Math.random()*10); player===1?(damageTo(2,r),cd1[2]=6):(damageTo(1,r),cd2[2]=6); say(`✨圣光${r}`); } else say(`⏳冷却${player===1?cd1[2]:cd2[2]}`); }
+                else if(act===6) { if(player===1?cd1[3]<=0:cd2[3]<=0) { player===1?(p1rage=true,cd1[3]=6):(p2rage=true,cd2[3]=6); say("⚡雷暴！"); } else say(`⏳冷却${player===1?cd1[3]:cd2[3]}`); }
+                break;
+            case 4:
+                if(act===1) { const d=(player===1?p1rage:p2rage)?3:1; player===1?damageTo(2,d):damageTo(1,d); say(`⚔️普攻${d}${(player===1?p1rage:p2rage)?'⚡狂暴':''}`); }
+                else if(act===2) { player===1?p1hp=Math.min(p1hp+4,20):p2hp=Math.min(p2hp+4,20); say("💚恢复4"); }
+                else if(act===3) { if(player===1?cd1[0]<=0:cd2[0]<=0) { player===1?(p1hp=Math.min(p1hp+6,20),cd1[0]=4):(p2hp=Math.min(p2hp+6,20),cd2[0]=4); say("💊大治疗+6"); } else say(`⏳冷却${player===1?cd1[0]:cd2[0]}`); }
+                else if(act===4) { if(player===1?cd1[2]<=0:cd2[2]<=0) { player===1?(damageTo(2,7),cd1[2]=6):(damageTo(1,7),cd2[2]=6); say("☠️毒药9"); } else say(`⏳冷却${player===1?cd1[2]:cd2[2]}`); }
+                else if(act===5) { if(player===1?cd1[3]<=0:cd2[3]<=0) { player===1?(p1rage=true,cd1[3]=6):(p2rage=true,cd2[3]=6); say("💪强化！"); } else say(`⏳冷却${player===1?cd1[3]:cd2[3]}`); }
+                break;
+            case 5:
+                if(act===1) { const d=(player===1?p1rage:p2rage)?6:2; player===1?damageTo(2,d):damageTo(1,d); say(`⚔️普攻${d}${(player===1?p1rage:p2rage)?'⚡狂暴':''}`); }
+                else if(act===2) { player===1?p1hp=Math.min(p1hp+2,20):p2hp=Math.min(p2hp+2,20); say("💚恢复2"); }
+                else if(act===3) { if(player===1?cd1[0]<=0:cd2[0]<=0) { damageTo(1,3); damageTo(2,3); player===1?(cd1[0]=4):(cd2[0]=4); say("💩双方-3"); } else say(`⏳冷却${player===1?cd1[0]:cd2[0]}`); }
+                else if(act===4) { if(player===1?cd1[2]<=0:cd2[2]<=0) { const d1=Math.floor(Math.random()*6)+1,d2=Math.floor(Math.random()*6)+1,d3=Math.floor(Math.random()*6)+1; const t=d1+d2+d3; player===1?(damageTo(2,t),cd1[2]=6):(damageTo(1,t),cd2[2]=6); say(`🎲骰子${t}`); } else say(`⏳冷却${player===1?cd1[2]:cd2[2]}`); }
+                else if(act===5) { if(player===1?cd1[3]<=0:cd2[3]<=0) { player===1?(p1hp=Math.min(p1hp+5,20),p1rage=true,cd1[3]=6):(p2hp=Math.min(p2hp+5,20),p2rage=true,cd2[3]=6); say("🙌神怜+5狂暴"); } else say(`⏳冷却${player===1?cd1[3]:cd2[3]}`); }
+                break;
+            case 6:
+                if(act===1) { const d=(player===1?p1rage:p2rage)?9:3; player===1?damageTo(2,d):damageTo(1,d); say(`⚔️普攻${d}${(player===1?p1rage:p2rage)?'⚡狂暴':''}`); }
+                else if(act===2) { player===1?p1hp=Math.min(p1hp+2,20):p2hp=Math.min(p2hp+2,20); say("💚恢复2"); }
+                else if(act===3) { if(player===1?cd1[3]<=0:cd2[3]<=0) { player===1?(p1rage=true,cd1[3]=6):(p2rage=true,cd2[3]=6); say("💪强化！"); } else say(`⏳冷却${player===1?cd1[3]:cd2[3]}`); }
+                break;
+            case 7:
+                if(act===1) { const r=Math.floor(Math.random()*3)+1; player===1?damageTo(2,r):damageTo(1,r); say(`🎲普攻${r}`); }
+                else if(act===2) { const r=Math.floor(Math.random()*3)+1; player===1?p1hp=Math.min(p1hp+r,20):p2hp=Math.min(p2hp+r,20); say(`💚恢复${r}`); }
+                else if(act===3) { if(player===1?cd1[0]<=0:cd2[0]<=0) { const d=Math.floor(Math.random()*6)+1; player===1?(damageTo(2,d),cd1[0]=4):(damageTo(1,d),cd2[0]=4); say(`🎲骰子${d}`); } else say(`⏳冷却${player===1?cd1[0]:cd2[0]}`); }
+                else if(act===4) { if(player===1?cd1[1]<=0:cd2[1]<=0) { const p=Math.floor(Math.random()*6)+1,e=Math.floor(Math.random()*6)+1; if(p>e){ const d=p+e+2; player===1?(damageTo(2,d)):(damageTo(1,d)); say(`⚖️胜${d}`); } else say("⚖️败"); player===1?(cd1[1]=4):(cd2[1]=4); } else say(`⏳冷却${player===1?cd1[1]:cd2[1]}`); }
+                else if(act===5) { if(player===1?cd1[2]<=0:cd2[2]<=0) { const c=Math.floor(Math.random()*13)+1; player===1?(damageTo(2,c),cd1[2]=4):(damageTo(1,c),cd2[2]=4); say(`🃏扑克${c}`); } else say(`⏳冷却${player===1?cd1[2]:cd2[2]}`); }
+                else if(act===6) { if(player===1?cd1[3]<=0:cd2[3]<=0) { player===1?(cd1[3]=6):(cd2[3]=6); if(Math.random()<0.5){ const d=Math.floor((player===1?p2hp:p1hp)*0.9); player===1?damageTo(2,d):damageTo(1,d); say(`🍀命运成功! -${d}`); } else say("💔失败"); } else say(`⏳冷却${player===1?cd1[3]:cd2[3]}`); }
+                break;
+            case 8:
+                if(act===1) { player===1?damageTo(2,2):damageTo(1,2); say("⚔️普攻2"); }
+                else if(act===2) { player===1?p1hp=Math.min(p1hp+2,20):p2hp=Math.min(p2hp+2,20); say("💚恢复2"); }
+                else if(act===3) { if(player===1?cd1[0]<=0:cd2[0]<=0) { player===1?(aBlock=1,cd1[0]=4):(bBlock=1,cd2[0]=4); say("🛡️普通格挡就绪"); } else say(`⏳冷却${player===1?cd1[0]:cd2[0]}`); }
+                else if(act===4) { if(player===1?cd1[1]<=0:cd2[1]<=0) { player===1?(aBlock+=3,cd1[1]=6):(bBlock+=3,cd2[1]=6); say("🛡️进阶格挡+3"); } else say(`⏳冷却`); }
+                else if(act===5) { if(player===1?cd1[2]<=0:cd2[2]<=0) { player===1?(damageTo(2,6),cd1[2]=6):(damageTo(1,6),cd2[2]=6); say("⚡圣盾冲撞8"); } else say(`⏳冷却`); }
+                break;
+            case 9: // 小丑本体：输出、控制、回复均有主动价值
+                if(act===1) {
+                    const bonus=player===1?p1Encore:p2Encore;
+                    const d=4+(bonus?3:0);
+                    damageTo(player===1?2:1,d);
+                    if(player===1)p1Encore=0;else p2Encore=0;
+                    say(`🤡 诡笑突袭 ${d} 伤害${bonus?'（返场强化）':''}`,'damage');
+                }
+                else if(act===2) {
+                    if(player===1)p1hp=Math.min(20,p1hp+4);else p2hp=Math.min(20,p2hp+4);
+                    say('🎪 欢笑疗愈，恢复4生命','heal');
+                }
+                else if(act===3) {
+                    damageTo(player===1?2:1,3);
+                    if(player===1){p2Stun=1;cd1[0]=4;p1Encore=1;}
+                    else {p1Stun=1;cd2[0]=4;p2Encore=1;}
+                    say('🎪 恶作剧！造成3伤害，打断对手下回合，并强化下次普攻','damage');
+                }
+                break;
+            case 10: // 骗子：保底伤害 + 战术反制
+                if(act===1) {
+                    const bonus=player===1?p1Trick:p2Trick;
+                    const d=3+bonus;
+                    damageTo(player===1?2:1,d);
+                    if(player===1)p1Trick=0;else p2Trick=0;
+                    say(`🃏 藏刀 ${d} 伤害`,'damage');
+                }
+                else if(act===2) {
+                    if(player===1)p1hp=Math.min(20,p1hp+3);else p2hp=Math.min(20,p2hp+3);
+                    say('🃏 偷天换日，恢复3生命','heal');
+                }
+                else if(act===3) {
+                    damageTo(player===1?2:1,3);
+                    if(player===1){p2FakeBlock=1;cd1[0]=5;p1Trick=2;}
+                    else {p1FakeBlock=1;cd2[0]=5;p2Trick=2;}
+                    say('🗣️ 谎言陷阱：3伤害、封锁对手一回合，下次普攻额外+2','damage');
+                }
+                else if(act===4) {
+                    let pred;
+                    if(aiMode&&player===2) pred=[1,1,2,3,4][Math.floor(Math.random()*5)];
+                    else {
+                        const input=prompt('预言对手下一次技能编号（1普攻 / 2治疗 / 3-6其他技能）\n猜中：5伤害并打断；猜错：2伤害', '1');
+                        pred=input===null?1:Number(input);
+                        if(!Number.isInteger(pred)||pred<1||pred>6)pred=1;
+                    }
+                    if(player===1){p1Predict=pred;cd1[1]=4;}else{p2Predict=pred;cd2[1]=4;}
+                    say(`🔮 命运骗局：预言对手技能 ${pred}，命中打断+5伤，未命中仍造成2伤`,'info');
+                }
+                break;
+        }
+        p1hp=Math.min(p1hp,20); p2hp=Math.min(p2hp,20);
+        updateUI(); updateCDs();
+    }
+
+    function aiAct() {
+        const activeJob = getActiveJob(2);
+        const hp=p2hp, cd=cd2;
+        const pool={1:[1,2,3,4],2:[1,2,3,4,5],3:[1,2,3,4,5,6],4:[1,2,3,4,5],5:[1,2,3,4,5],6:[1,2,3],7:[1,2,3,4,5,6],8:[1,2,3,4,5],9:[1,2,3],10:[1,2,3,4]};
+        const av=pool[activeJob]||[1,2];
+        function rd(act){ const idx=skillIndex(activeJob,act); return idx<0||cd[idx]<=0; }
+        let act=1;
+        if(hp<=9&&Math.random()<0.65) act=2;
+        else { const pri={1:[4,3],2:[5,4,3],3:[6,5,4,3],4:[5,4,3],5:[5,4,3],6:[3],7:[6,5,4,3],8:[5,4,3],9:[3],10:[4,3]}[activeJob]||[];
+            for(let s of pri) if(av.includes(s)&&rd(s)) { act=s; break; } }
+        say("🤖 AI行动",'info');
+        playerAct(activeJob,act);
+    }
+
+    function checkEnd() {
+        if(p1hp<=0 && p2hp<=0) { say("😅平局"); endBattle(); return true; }
+        if(p1hp<=0) { say(aiMode?"😢你输了":"🔴玩家1败"); if(!aiMode) { const u=users[user2]; if(u){u.winCount=getWin(u)+1;saveUsers();} } endBattle(); return true; }
+        if(p2hp<=0) { say(aiMode?"🎉你赢了":"🔵玩家2败"); const u=users[user1]; if(u){u.winCount=getWin(u)+1;saveUsers();} updateWin(); endBattle(); return true; }
+        return false;
+    }
+
+    function updateUI() {
+        document.getElementById('p1hp').textContent=p1hp;
+        document.getElementById('p2hp').textContent=p2hp;
+        document.getElementById('p1bar').style.width=(p1hp/20*100)+'%';
+        document.getElementById('p2bar').style.width=(p2hp/20*100)+'%';
+        document.querySelectorAll('.player-box').forEach((box,i)=>box.classList.toggle('active-player',!battleOver&&turn===i+1));
+    }
+    function updateCDs() {
+        for(let i=0;i<4;i++) {
+            document.getElementById('p1cd'+(i+1)).textContent = `技${i+1}:${cd1[i]}`;
+            document.getElementById('p2cd'+(i+1)).textContent = `技${i+1}:${cd2[i]}`;
+        }
+    }
+    function endBattle() {
+        if(battleOver)return; battleOver=true;actionLocked=true; battleToken++;
+        const d=document.createElement('div'); d.className='battle-result';
+        if(p1hp<=0&&p2hp<=0) d.textContent="平局";
+        else if(p1hp<=0) d.textContent=aiMode?"你输了":"玩家1失败";
+        else d.textContent=aiMode?"你赢了！":"玩家2失败";
+        document.getElementById('log').appendChild(d);
+        // 留在结果界面，方便查看战报和主动重开。
+    }
+    function restartBattle() { resetBattle(); startBattle(); }
+    function resetBattle() {
+        p1hp=20;p2hp=20;p1rage=false;p2rage=false;aBlock=0;bBlock=0;
+        p1Morph=false;p2Morph=false;p1Stun=0;p2Stun=0;
+        p1FakeBlock=0;p2FakeBlock=0;p1Predict=0;p2Predict=0;
+        p1Encore=0;p2Encore=0;p1Trick=0;p2Trick=0;
+        cd1=[0,0,0,0]; cd2=[0,0,0,0];
+        battleToken++; battleOver=false; actionLocked=false;
+        turn=1;
+        document.getElementById('log').innerHTML='<div class="log-entry">📋 战斗开始</div>';
+    }
+    function buildInfo() { const back=document.querySelector('#screen-info>.menu-item');back.onclick=()=>showScreen('screen-main-menu');back.textContent='← 返回主菜单';
+        const g=document.getElementById('info-grid'); g.innerHTML='';
+        ["🧛吸血鬼","👹恶魔","🧙法师","💉医生","🙏教徒","⚔️战士","🎲赌徒","🛡️盾兵","🤡小丑","🃏骗子"].forEach((n,i)=>{
+            const b=document.createElement('div'); b.className='skill-button'; b.textContent=n;
+            b.onclick=()=>showDetail(i+1); g.appendChild(b);
+        });
+    }
+    function showDetail(id) {
+        const data={
+            1:"<h3>🧛吸血鬼</h3>普攻2(血<4时5),治疗2<br>🩸吸血1/3 CD4<br>🗡️斩杀7 CD8",
+            2:"<h3>👹恶魔</h3>普攻2,治疗2<br>😈诅咒自损1/3 CD4<br>🔥献祭1:3 CD6<br>👾使魔6 CD6",
+            3:"<h3>🧙法师</h3>普攻1(狂暴3),治疗2<br>💊大治疗+4 CD4<br>🔥火焰6 CD4<br>✨圣光0-9 CD6<br>⚡雷暴狂暴 CD6",
+            4:"<h3>💉医生</h3>普攻1(狂暴3),治疗4<br>💊大治疗+6 CD4<br>☠️毒药9 CD6<br>💪强化狂暴 CD6",
+            5:"<h3>🙏教徒</h3>普攻2(狂暴6),治疗2<br>💩大便双方-3 CD4<br>🎲神秘骰子3骰+3 CD6<br>🙌神怜+5狂暴 CD6",
+            6:"<h3>⚔️战士</h3>普攻3(狂暴9),治疗2<br>🛡️死亡-8敌血<br>💪强化狂暴 CD6",
+            7:"<h3>🎲赌徒</h3>普攻1~3,治疗1~3<br>🎲骰子1-6 CD4<br>⚖️比大小 CD4<br>🃏扑克1-13 CD4<br>🍀命运50%扣90% CD6",
+            8:"<h3>🛡️盾兵</h3>普攻2,治疗2<br>🛡️普通格挡:挡1次攻击 CD4<br>🛡️进阶格挡:挡3次攻击 CD6<br>⚡圣盾冲撞:8伤害 CD6<br>被动:每次受击减伤1点",
+            9:"<h3>🤡小丑 · 双重舞台</h3>开局模仿免费职业，可随时主动揭面（恢复8血并获得强化攻击），或首次倒下以14血返场。<br>真身：普攻4（返场强化7），治疗4。<br>🎪恶作剧：3伤害 + 让对手跳过1回合 + 强化下一次普攻，CD4。",
+            10:"<h3>🃏骗子 · 命运操盘手</h3>普攻3，治疗3。<br>🗣️谎言陷阱：3伤害 + 封锁对手1回合 + 下一次普攻额外2伤，CD5。<br>🔮命运骗局：预言对手下一次技能；猜中造成5伤并打断该技能，猜错仍造成2伤，CD4。"
+        };
+        document.getElementById('info-detail').innerHTML = data[id]||'';
+    }
+    function getTip() { const tips=['🤡 小丑可以主动揭面回复8血，或者等待首次倒下以14血返场。','🃏 骗子的预言猜错也能造成2伤，猜中可打断技能。','🎪 小丑恶作剧能控制对手，并强化下一次攻击。','🎲 赌徒技能保持原版，注意把握出手时机。']; alert(tips[Math.floor(Math.random()*tips.length)]); }
+
+    document.addEventListener('DOMContentLoaded', ()=>showScreen('screen-main'));
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"7939e04a4baf43c8b86a560f74aac60e","spa":2}' crossorigin="anonymous"></script>
+<script src="/Static/js/jquery.js"></script><script src="/Static/js/Global.js"></script><script src="/Web/js/Global.js"></script><script src="/Web/js/XYChatGPT.js"></script></body>
+</html>
